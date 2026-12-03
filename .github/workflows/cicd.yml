@@ -1,0 +1,103 @@
+# Pipeline único: calidad → migración de la base de datos → despliegue en Vercel.
+#   · push a main      → base de datos de producción + despliegue de producción
+#   · pull request     → base de datos de previsualización + despliegue de previsualización
+# Las migraciones van SIEMPRE antes del despliegue, así el código nuevo nunca
+# arranca contra un esquema antiguo.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: cicd-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'produccion' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  calidad:
+    name: Lint, tipos, migraciones y build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Migraciones coherentes
+        run: npm run db:check
+      - name: El esquema no tiene cambios sin migración
+        run: |
+          npx drizzle-kit generate --name=comprobacion_ci
+          if [ -n "$(git status --porcelain drizzle)" ]; then
+            echo "::error::src/db/schema.ts tiene cambios sin migración. Ejecuta 'npm run db:generate' y súbela."
+            git status --porcelain drizzle
+            exit 1
+          fi
+      - run: npm run build
+
+  desplegar:
+    name: Migrar y desplegar (${{ github.event_name == 'pull_request' && 'previsualización' || 'producción' }})
+    needs: calidad
+    # Los PR desde forks no tienen acceso a los secretos.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      PROD: ${{ github.event_name != 'pull_request' }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Migrar base de datos
+        run: npm run db:migrate
+        env:
+          DIRECT_URL: ${{ github.event_name == 'pull_request' && secrets.PREVIEW_DIRECT_URL || secrets.PROD_DIRECT_URL }}
+
+      - name: Descargar configuración de Vercel
+        run: npx vercel pull --yes --environment=${{ env.PROD == 'true' && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
+
+      - name: Compilar
+        run: npx vercel build ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN"
+
+      - name: Desplegar
+        id: deploy
+        run: |
+          url=$(npx vercel deploy --prebuilt ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### 🚀 Desplegado: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prueba de humo (producción)
+        if: env.PROD == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "${{ vars.PRODUCTION_URL }}/api/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::error::${{ vars.PRODUCTION_URL }}/api/health no responde correctamente"
+          exit 1
+
+      - name: Comentar la URL en el PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment ${{ github.event.number }} --edit-last --create-if-none --body \
+            "🔎 **Previsualización:** ${{ steps.deploy.outputs.url }}  (commit ${GITHUB_SHA::7}, base de datos de previsualización)"

@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796292374218,
+      "tag": "0000_modelo_inicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796292378408,
+      "tag": "0001_reglas_rls_triggers_cron",
+      "breakpoints": true
+    }
+  ]
+}

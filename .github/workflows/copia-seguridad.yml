@@ -1,0 +1,49 @@
+# RQNF-003: copia de seguridad diaria de las peticiones y de los datos de clientes.
+# El volcado se cifra (AES-256) antes de salir del runner y se guarda 30 días
+# como artefacto. También mantiene activos los proyectos gratuitos de Supabase,
+# que se pausan tras 7 días sin actividad.
+name: Copia de seguridad diaria
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # 03:17 en Sevilla (hora de invierno)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    env:
+      PG_IMAGE: postgres:${{ vars.PG_MAJOR }}
+    steps:
+      - name: Volcar y cifrar la base de datos de producción
+        env:
+          PGURL: ${{ secrets.PROD_DIRECT_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          fecha=$(date -u +%F)
+          docker run --rm -e PGURL "$PG_IMAGE" sh -c \
+            'pg_dump "$PGURL" --format=custom --no-owner --no-privileges --schema=public --schema=drizzle' > datos.dump
+          docker run --rm -e PGURL "$PG_IMAGE" sh -c \
+            'pg_dump "$PGURL" --format=custom --data-only --table=auth.users --table=auth.identities' > cuentas.dump
+          tar czf copia.tgz datos.dump cuentas.dump
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "gametrans-$fecha.tgz.gpg" copia.tgz
+          rm -f datos.dump cuentas.dump copia.tgz
+          ls -la gametrans-*.gpg
+          echo "FECHA=$fecha" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: copia-gametrans-${{ env.FECHA }}
+          path: gametrans-*.tgz.gpg
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Mantener activo el proyecto de previsualización
+        env:
+          PGURL: ${{ secrets.PREVIEW_DIRECT_URL }}
+        run: docker run --rm -e PGURL "$PG_IMAGE" sh -c 'psql "$PGURL" -tAc "select now()"'
