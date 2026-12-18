@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, type ComponentProps, type ReactNode } from "react";
+import { Suspense, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { boton, cx } from "./ui";
 
@@ -74,8 +74,11 @@ function EnlaceNavActivo({
   exacto = false,
 }: PropsEnlace) {
   const ruta = usePathname();
-  const base = href.split(/[?#]/)[0];
-  const esActiva = href.includes("#") ? false : exacto ? ruta === base : ruta === base || ruta.startsWith(`${base}/`);
+  const seccion = useSyncExternalStore(suscribirSecciones, seccionVisible, () => null);
+  const [base, ancla] = href.split("#");
+  const enPagina = exacto ? ruta === base : ruta === base || ruta.startsWith(`${base}/`);
+  // «/#servicios» is active while its section is in view; «/» only when no linked section is.
+  const esActiva = ancla ? ruta === base && seccion === ancla : enPagina && (ruta !== "/" || seccion === null);
   return (
     <Link href={href} className={cx(className, esActiva && activa)} aria-current={esActiva ? "page" : undefined}>
       {children}
@@ -127,4 +130,28 @@ export function CerrarDialogo({ children, className }: { children: ReactNode; cl
       {children}
     </button>
   );
+}
+
+/** Line just below the sticky header that decides which section is "current". */
+const LINEA_SECCION = 120;
+
+function suscribirSecciones(avisar: () => void) {
+  window.addEventListener("scroll", avisar, { passive: true });
+  window.addEventListener("resize", avisar);
+  window.addEventListener("hashchange", avisar);
+  return () => {
+    window.removeEventListener("scroll", avisar);
+    window.removeEventListener("resize", avisar);
+    window.removeEventListener("hashchange", avisar);
+  };
+}
+
+/** Id of the in-page section (one some «/#id» link points to) that crosses the line, or null. */
+function seccionVisible(): string | null {
+  const ids = new Set(Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/#"]'), (a) => a.hash.slice(1)));
+  for (const id of ids) {
+    const r = document.getElementById(id)?.getBoundingClientRect();
+    if (r && r.top <= LINEA_SECCION && r.bottom > LINEA_SECCION) return id;
+  }
+  return null;
 }
