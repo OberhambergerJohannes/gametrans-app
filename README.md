@@ -19,7 +19,26 @@ Los datos personales se quedan en la UE (RQNF-011). HTTPS con certificado válid
 
 ### Módulos de negocio (`src/modules`)
 
-Siete módulos del monolito modular del DAS: `usuarios` · `portes` · `notificaciones` (ya implementados en la base de infraestructura) y `documentos` · `encuestas` · `meribia` · `contenidos` (se añaden con las pantallas).
+Los siete módulos del monolito modular del DAS: `usuarios` · `portes` · `notificaciones` · `documentos` · `encuestas` · `meribia` · `contenidos`.
+
+### Pantallas (prototipo de Penpot → ruta)
+
+| Prototipo | Ruta | Casos de uso |
+|---|---|---|
+| 01 Web pública (inicio, servicios, quiénes somos, contacto, legal) | `/`, `/quienes-somos`, `/contacto`, `/aviso-legal` | CU-013, CU-014 |
+| Solicitar porte (con o sin cuenta) | `/solicitar-porte` | CU-001 |
+| Acceso, registro y recuperación de contraseña | `/acceder`, `/crear-cuenta`, `/recuperar-contrasena` | CU-011 |
+| 02 Área de cliente: mis portes, detalle, valorar, mi cuenta | `/mis-portes`, `/mis-portes/[id]`, `/mis-portes/[id]/valorar`, `/mi-cuenta` | CU-002, CU-010, CU-012, CU-019 |
+| Encuesta desde el correo (cliente sin cuenta) | `/valorar?t=…` | CU-019 |
+| 03-1 Portes · 03-2 Revisar solicitud · 03-4 Gestionar porte | `/gestion/portes`, `/gestion/portes/[id]` | CU-003, CU-004, CU-006, CU-007, CU-009 |
+| 03-5 Orden de carga · nueva solicitud por teléfono | `/gestion/ordenes`, `/gestion/ordenes/[id]`, `/gestion/ordenes/nueva` | CU-008, CU-016, CU-018 |
+| 03-6 Albaranes | `/gestion/albaranes` | CU-017, CU-018 |
+| 03-7 En curso e incidencias | `/gestion/en-curso` | CU-007, CU-009 |
+| 03-8 Encuestas de satisfacción e informe PDF | `/gestion/encuestas`, `/gestion/encuestas/informe` | CU-020, CU-021 |
+| Exportación a Meribia | `/gestion/exportar-meribia` (botón en Portes) | CU-005 |
+| Transportistas · contenidos de la web | `/gestion/transportistas`, `/gestion/contenidos` | RQI-002, CU-015 |
+
+Los PDF (orden de carga, albarán, informe) se generan al vuelo en `/documentos/…` y solo los ve el personal o el cliente dueño del documento.
 
 ### Garantías importantes de los requisitos
 
@@ -51,6 +70,8 @@ npm run dev          # http://localhost:3000, usa la base de datos de previsuali
 
 `.env.local` lo genera `npm run setup` (ver `.env.example`). Nunca se sube al repositorio.
 
+**Datos de demostración**: `npm run db:seed` crea los contenidos de la web, tres transportistas, dos cuentas de personal (Tráfico y Administración), una cuenta de cliente y doce portes en todos los estados con historial, albaranes y encuestas (los mismos nombres que en el prototipo). Es idempotente: no duplica cuentas ni añade portes si ya hay alguno. Las contraseñas generadas se guardan en el fichero `DEMO_ACCOUNTS_FILE`, fuera del repositorio.
+
 ### Cambiar el modelo de datos
 
 1. Edita `src/db/schema.ts`.
@@ -75,4 +96,6 @@ Para reglas que no se expresan con columnas (triggers, RLS…): `npx drizzle-kit
 
 - Dominio `*.vercel.app` en lugar de `grupogametrans.com` (RQNF-018): basta con añadir el dominio en Vercel y los registros DNS que indique.
 - El plan Hobby de Vercel es para uso no comercial; para producción real de la empresa haría falta el plan Pro u otro alojamiento.
+- Decisiones no fijadas en la ERS: *Aceptar* una solicitud la pasa a **En progreso** y *Rechazarla* a **Cancelado** con motivo obligatorio; el personal puede anotar encuestas recibidas por teléfono (cuentan en «Anotadas por el personal»).
+- La preferencia de avisos por **SMS** se guarda pero no se envía ningún SMS (no hay proveedor en el DAS). Las incidencias y su resolución se comunican siempre por correo, aunque el cliente desactive los avisos.
 - El formato de importación de Meribia no está documentado (RQNF-021, estabilidad baja): la exportación es CSV con separador `;` y codificación UTF-8 con BOM, a validar con el cliente.

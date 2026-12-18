@@ -1,0 +1,130 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense, useState, type ComponentProps, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
+import { boton, cx } from "./ui";
+
+/** Submit button that disables itself and shows progress while the Server Action runs. */
+export function BotonEnviar({
+  children,
+  pendiente = "Enviando…",
+  variante = "primario",
+  className,
+  ...rest
+}: ComponentProps<"button"> & { pendiente?: string; variante?: keyof typeof boton }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending || rest.disabled} className={cx(boton[variante], className)} {...rest}>
+      {pending ? pendiente : children}
+    </button>
+  );
+}
+
+/**
+ * Key for a `<form>` driven by useActionState. React 19 resets an action form
+ * after every submission, error results included: uncontrolled fields go back
+ * to their default value, but controlled radios and selects keep showing React
+ * state while the DOM (what gets submitted next) shows the initial option. A
+ * new key per result remounts the form so the DOM is rebuilt from state and
+ * from the `valores` the action echoes back.
+ */
+export function useClaveFormulario(estado: unknown): number {
+  const [anterior, setAnterior] = useState(estado);
+  const [clave, setClave] = useState(0);
+  if (anterior !== estado) {
+    setAnterior(estado);
+    setClave(clave + 1);
+  }
+  return clave;
+}
+
+type PropsEnlace = {
+  href: string;
+  children: ReactNode;
+  className: string;
+  activa: string;
+  exacto?: boolean;
+};
+
+/**
+ * Navigation link that marks itself active for the current section. The path
+ * is per-request data, so the plain link is the prerendered fallback (Cache Components).
+ */
+export function EnlaceNav(props: PropsEnlace) {
+  return (
+    <Suspense
+      fallback={
+        <Link href={props.href} className={props.className}>
+          {props.children}
+        </Link>
+      }
+    >
+      <EnlaceNavActivo {...props} />
+    </Suspense>
+  );
+}
+
+function EnlaceNavActivo({
+  href,
+  children,
+  className,
+  activa,
+  exacto = false,
+}: PropsEnlace) {
+  const ruta = usePathname();
+  const base = href.split(/[?#]/)[0];
+  const esActiva = href.includes("#") ? false : exacto ? ruta === base : ruta === base || ruta.startsWith(`${base}/`);
+  return (
+    <Link href={href} className={cx(className, esActiva && activa)} aria-current={esActiva ? "page" : undefined}>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * Confirmation dialog (G3c «Eliminar solicitud», G1 «Rechazar»). The trigger
+ * opens a native <dialog>; the form inside is passed as children.
+ */
+export function Dialogo({
+  boton: disparador,
+  claseBoton,
+  titulo,
+  children,
+}: {
+  boton: ReactNode;
+  claseBoton: string;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className={claseBoton}
+        onClick={(e) => (e.currentTarget.nextElementSibling as HTMLDialogElement | null)?.showModal()}
+      >
+        {disparador}
+      </button>
+      <dialog
+        aria-label={titulo}
+        className="m-auto w-[min(92vw,36rem)] rounded-tarjeta border border-borde p-0 shadow-xl backdrop:bg-black/40"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        <div className="p-6">{children}</div>
+      </dialog>
+    </>
+  );
+}
+
+/** Closes the <dialog> this button sits in («Cancelar»). */
+export function CerrarDialogo({ children, className }: { children: ReactNode; className: string }) {
+  return (
+    <button type="button" className={className} onClick={(e) => e.currentTarget.closest("dialog")?.close()}>
+      {children}
+    </button>
+  );
+}

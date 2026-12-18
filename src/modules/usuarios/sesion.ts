@@ -1,6 +1,9 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { cache } from "react";
 import { db, schema } from "@/db";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -11,14 +14,25 @@ export type UsuarioSesion = {
   rol: "CLIENTE" | "EMPLEADO";
   clienteId: number | null;
   nombre: string;
+  /** Staff only: «Jefe de tráfico», «Administración»… */
+  puesto: string | null;
 };
 
 /**
  * Data Access Layer entry point: the authoritative session check.
  * Verifies the JWT (getClaims) and loads the user's role from the database.
  */
-export async function usuarioActual(): Promise<UsuarioSesion | null> {
+export const usuarioActual = cache(async (): Promise<UsuarioSesion | null> => {
+  // Local build/dev without secrets: nobody is signed in (still per request, never prerendered).
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    await connection();
+    return null;
+  }
   const supabase = await supabaseServer();
+  // getClaims() checks the JWT expiry with Date.now(). With partial prefetching,
+  // cookies() can resolve during a runtime prerender, so mark what follows as
+  // request-time IO; otherwise Next.js aborts with "blocking-prerender-current-time".
+  await io();
   const { data } = await supabase.auth.getClaims();
   const id = data?.claims?.sub;
   if (!id) return null;
@@ -32,6 +46,7 @@ export async function usuarioActual(): Promise<UsuarioSesion | null> {
       clienteId: schema.clientes.id,
       nombreCliente: schema.clientes.nombre,
       nombreEmpleado: schema.empleados.nombre,
+      puesto: schema.empleados.puesto,
     })
     .from(schema.usuarios)
     .leftJoin(schema.clientes, eq(schema.clientes.usuarioId, schema.usuarios.id))
@@ -47,13 +62,14 @@ export async function usuarioActual(): Promise<UsuarioSesion | null> {
     rol: fila.rol,
     clienteId: fila.clienteId,
     nombre: fila.nombreEmpleado ?? fila.nombreCliente ?? fila.nombreUsuario,
+    puesto: fila.puesto,
   };
-}
+});
 
 /** REGN-009 / RQNF-010: only Gametrans staff reach the internal panel. */
-export async function exigirEmpleado(): Promise<UsuarioSesion> {
+export async function exigirEmpleado(siguiente = "/gestion/portes"): Promise<UsuarioSesion> {
   const u = await usuarioActual();
-  if (!u) redirect("/acceder?siguiente=/gestion/portes");
+  if (!u) redirect(`/acceder?siguiente=${encodeURIComponent(siguiente)}`);
   if (u.rol !== "EMPLEADO") redirect("/mis-portes");
   return u;
 }

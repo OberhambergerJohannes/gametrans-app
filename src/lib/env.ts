@@ -11,6 +11,8 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
   SUPABASE_SECRET_KEY: z.string().min(20),
   BREVO_API_KEY: z.string().min(10),
+  /** Local tests only: a stand-in for Brevo's API. */
+  BREVO_API_URL: z.url().default("https://api.brevo.com/v3"),
   EMAIL_FROM: z.email(),
   EMAIL_FROM_NAME: z.string().default("Grupo Gametrans"),
   /** Bandeja de Tráfico para avisos de nuevas solicitudes (RQG-021). */

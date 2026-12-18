@@ -15,6 +15,13 @@
       "when": 1796292378408,
       "tag": "0001_reglas_rls_triggers_cron",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796387939361,
+      "tag": "0002_campos_prototipo",
+      "breakpoints": true
     }
   ]
 }

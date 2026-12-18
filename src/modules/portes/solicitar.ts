@@ -9,7 +9,7 @@ import type { UsuarioSesion } from "@/modules/usuarios/sesion";
 import { codigoPorte } from "./codigos";
 import type { SolicitudPorte } from "./validacion";
 
-export type SolicitudRegistrada = { porteId: number; codigo: string; email: string };
+export type SolicitudRegistrada = { porteId: number; clienteId: number; codigo: string; email: string };
 
 /**
  * CU-001 Solicitar nuevo porte — operación del sistema `solicitarPorte`.
@@ -25,11 +25,18 @@ export async function solicitarPorte(
 ): Promise<SolicitudRegistrada> {
   const base = appUrl();
 
-  const { porteId, codigo, email, idsCorreo } = await db().transaction(async (tx) => {
+  const { porteId, clienteId, codigo, email, idsCorreo } = await db().transaction(async (tx) => {
     // RQF-004 / REGN-008: a signed-in client's request is linked to their account.
     let clienteId: number;
+    let acuse = true;
     if (usuario?.rol === "CLIENTE" && usuario.clienteId) {
       clienteId = usuario.clienteId;
+      // C8 «Avisos»: the client may turn off the acknowledgment email.
+      const [prefs] = await tx
+        .select({ avisoCorreo: schema.clientes.avisoCorreo })
+        .from(schema.clientes)
+        .where(eq(schema.clientes.id, clienteId));
+      acuse = prefs?.avisoCorreo ?? true;
     } else {
       // Without an account: reuse an earlier account-less client with the same email.
       const [existente] = await tx
@@ -84,15 +91,15 @@ export async function solicitarPorte(
     const trafico = avisoTrafico(resumen, datos.contacto.empresa, `${base}/gestion/portes/${porte.id}`);
 
     const idsCorreo = await encolar(tx, [
-      { tipo: "RECEPCION_CLIENTE", destinatario: datos.contacto.email, porteId: porte.id, ...recepcion },
+      ...(acuse ? [{ tipo: "RECEPCION_CLIENTE" as const, destinatario: datos.contacto.email, porteId: porte.id, ...recepcion }] : []),
       { tipo: "AVISO_TRAFICO", destinatario: env().TRAFICO_EMAIL, porteId: porte.id, ...trafico },
     ]);
 
-    return { porteId: porte.id, codigo, email: datos.contacto.email, idsCorreo };
+    return { porteId: porte.id, clienteId, codigo, email: datos.contacto.email, idsCorreo };
   });
 
   // After the response: try to send right away; pg_cron retries anything left pending.
   after(() => procesarNotificaciones({ ids: idsCorreo }).catch(() => undefined));
 
-  return { porteId, codigo, email };
+  return { porteId, clienteId, codigo, email };
 }

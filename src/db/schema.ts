@@ -104,6 +104,11 @@ export const clientes = pgTable(
     domicilioOficinas: text("domicilio_oficinas"),
     domicilioCargas: text("domicilio_cargas"),
     formaPago: text("forma_pago"),
+    cif: text("cif"),
+    /** C8 «Avisos»: email on each state change, SMS when on the way, survey when completed. */
+    avisoCorreo: boolean("aviso_correo").notNull().default(true),
+    avisoSms: boolean("aviso_sms").notNull().default(false),
+    avisoEncuesta: boolean("aviso_encuesta").notNull().default(true),
     ...timestamps,
   },
   (t) => [index("clientes_email_idx").on(sql`lower(${t.email})`)],
@@ -189,8 +194,12 @@ export const ordenesCarga = pgTable(
     tipoServicio: tipoServicio("tipo_servicio").notNull(),
     origen: text("origen").notNull(),
     destino: text("destino").notNull(),
-    fechaTransporte: timestamp("fecha_transporte", { withTimezone: true }).notNull(),
+    fechaTransporte: timestamp("fecha_transporte", { withTimezone: true }).notNull(), // recogida
+    fechaEntrega: timestamp("fecha_entrega", { withTimezone: true }), // entrega prevista
     mercancia: text("mercancia"),
+    /** G2 «Observaciones para el transportista», printed on the load order. */
+    observaciones: text("observaciones"),
+    chofer: text("chofer"),
     matriculaTractora: text("matricula_tractora"),
     matriculaRemolque: text("matricula_remolque"),
     precioTransportista: numeric("precio_transportista", { precision: 10, scale: 2 }),
@@ -225,6 +234,8 @@ export const albaranes = pgTable(
     fecha: timestamp("fecha", { withTimezone: true }).notNull(),
     mercancia: text("mercancia").notNull(),
     destinatario: text("destinatario").notNull(),
+    /** G7 «Participantes»: carrier, shipper and consignee as written on the paper note. */
+    participantes: text("participantes"),
     datosAdicionales: jsonb("datos_adicionales").notNull().default({}),
     archivoPath: text("archivo_path"), // albarán escaneado en Storage
     registradoPor: uuid("registrado_por").references(() => empleados.usuarioId, {
@@ -249,6 +260,8 @@ export const encuestas = pgTable(
     fecha: timestamp("fecha", { withTimezone: true }).notNull().defaultNow(),
     valoracion: smallint("valoracion").notNull(),
     comentario: text("comentario"),
+    /** Set when staff write down an answer given by phone or in person (G4 «Anotadas por el personal»). */
+    registradaPor: uuid("registrada_por").references(() => empleados.usuarioId, { onDelete: "set null" }),
   },
   (t) => [
     uniqueIndex("encuestas_porte_cliente_key").on(t.porteId, t.clienteId), // REST-004

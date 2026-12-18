@@ -5,6 +5,7 @@ const formato = (prefijo: string) => (id: number, fecha: Date) =>
 
 export const codigoPorte = formato("GT");
 export const codigoOrden = formato("OC");
+export const codigoAlbaran = formato("AL");
 
 /** Accepts "GT-2026-0418", "0418" or "418" and returns the numeric id. */
 export function idDesdeCodigo(codigo: string): number | null {

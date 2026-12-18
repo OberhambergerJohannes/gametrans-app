@@ -15,7 +15,7 @@ export async function enviarCorreo(correo: Correo): Promise<{ messageId?: string
   const destinatario = e.EMAIL_OVERRIDE_TO ?? correo.para;
   const asunto = e.EMAIL_OVERRIDE_TO ? `[PRUEBA → ${correo.para}] ${correo.asunto}` : correo.asunto;
 
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const res = await fetch(`${e.BREVO_API_URL}/smtp/email`, {
     method: "POST",
     headers: {
       "api-key": e.BREVO_API_KEY,

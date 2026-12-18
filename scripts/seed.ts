@@ -13,6 +13,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../src/db/schema";
+import { CONTENIDOS_PREDETERMINADOS } from "../src/modules/contenidos/predeterminados";
 
 const need = (k: string) => {
   const v = process.env[k];
@@ -28,71 +29,7 @@ const supabase = createClient(need("NEXT_PUBLIC_SUPABASE_URL"), need("SUPABASE_S
 
 /* ─────────────────────────── Contenidos públicos ─────────────────────────── */
 
-const CONTENIDOS: Record<string, unknown> = {
-  empresa: {
-    nombre: "Grupo Gametrans",
-    razonSocial: "Grupo Gametrans, S.L.",
-    lema: "Operador logístico · Sevilla",
-    aniosExperiencia: 35,
-  },
-  contacto: {
-    direccion: "Av. Averroes nº 8, Edificio Acrópolis, 1ª planta, Mód. 106 · 41020 Sevilla",
-    telefonos: ["954 999 138", "674 270 226"],
-    whatsapp: "674 270 301",
-    email: "administration@grupogametrans.com",
-    mapa: { consulta: "Avenida de Averroes 8, 41020 Sevilla", lat: null, lon: null },
-  },
-  inicio: {
-    etiqueta: "Operador logístico en Sevilla desde hace más de 35 años",
-    titular: "Transporte de mercancías por carretera en toda España",
-    subtitulo:
-      "Organizamos cargas completas, grupajes y cargas parciales para fábricas y empresas. Pide tu porte en la web en unos minutos o llámanos y lo apuntamos nosotros.",
-    ventajas: ["Sin necesidad de registrarte", "Confirmación por correo", "Avisos del estado del porte"],
-    pasos: [
-      { titulo: "Envías la solicitud", texto: "Desde la web o por teléfono. El formulario te avisa si falta algún dato antes de enviarlo." },
-      { titulo: "Te confirmamos la recepción", texto: "Recibes un correo con el número de tu solicitud en cuanto llega." },
-      { titulo: "Tráfico la revisa", texto: "Te aceptamos el porte o, si hace falta, te proponemos otra fecha o condiciones." },
-      { titulo: "Sigues el porte", texto: "Te avisamos por correo de cada cambio de estado. Al final, una encuesta corta." },
-    ],
-  },
-  servicios: [
-    {
-      tipo: "CARGA_COMPLETA",
-      titulo: "Carga completa",
-      texto: "Un camión entero para tu mercancía. Sale de tu almacén y va directo al destino, sin paradas para otros clientes.",
-    },
-    {
-      tipo: "GRUPAJE",
-      titulo: "Grupaje",
-      texto: "Si envías poca cantidad, tu mercancía viaja junto a la de otros clientes y pagas solo por el espacio que ocupas.",
-    },
-    {
-      tipo: "CARGA_PARCIAL",
-      titulo: "Carga parcial",
-      texto: "Para envíos que ocupan una parte del camión. Combinamos rutas para que llegue a tiempo y a buen precio.",
-    },
-  ],
-  quienes_somos: {
-    parrafos: [
-      "Grupo Gametrans es un operador logístico de ámbito nacional con sede en Sevilla y más de 35 años de experiencia en el transporte de mercancías por carretera.",
-      "Coordinamos a nuestros clientes —fábricas y empresas— con una red de transportistas de confianza para que cada carga llegue a su destino.",
-      "Nuestras prioridades son la agilidad, la velocidad y la seguridad en la entrega.",
-    ],
-    valores: ["Agilidad", "Velocidad", "Seguridad en la entrega"],
-    departamentos: [
-      { nombre: "Gerencia", texto: "Dirección de la empresa y relación con los clientes." },
-      { nombre: "Tráfico", texto: "Planificación de los portes y coordinación con los transportistas." },
-      { nombre: "Administración", texto: "Documentación, albaranes y atención al cliente." },
-      { nombre: "Contabilidad", texto: "Facturación y cobros." },
-    ],
-  },
-  legal: {
-    aviso: "Texto pendiente de redactar y validar por Grupo Gametrans (titular Grupo Gametrans, S.L.).",
-    privacidad: "Texto pendiente de redactar y validar por Grupo Gametrans (RGPD y LOPDGDD).",
-    cookies:
-      "Este sitio solo usa cookies técnicas necesarias para iniciar sesión. Texto definitivo pendiente de validar por Grupo Gametrans (LSSI-CE).",
-  },
-};
+const CONTENIDOS: Record<string, unknown> = CONTENIDOS_PREDETERMINADOS;
 
 async function sembrarContenidos() {
   for (const [clave, valor] of Object.entries(CONTENIDOS)) {
@@ -103,10 +40,11 @@ async function sembrarContenidos() {
 
 /* ─────────────────────────── Transportistas demo ─────────────────────────── */
 
+/** Same names as the Penpot mockups, so the demo matches the prototype screens. */
 const TRANSPORTISTAS = [
-  { nombre: "Transportes Demo Guadalquivir, S.L.", cif: "B00000001", telefono: "+34 600 000 001", domicilio: "Polígono Demo, 1 · Sevilla" },
-  { nombre: "Logística Demo Levante, S.L.", cif: "B00000002", telefono: "+34 600 000 002", domicilio: "Calle Ejemplo, 2 · Valencia" },
-  { nombre: "Autónomo Demo (J. Pérez)", cif: "00000003X", telefono: "+34 600 000 003", domicilio: "Calle Prueba, 3 · Córdoba" },
+  { nombre: "Transportes Hnos. Ortega, S.L.", cif: "B91765432", telefono: "955123456", domicilio: "Pol. Ind. La Isla, nave 12 · 41703 Dos Hermanas (Sevilla)" },
+  { nombre: "Logística Levante Express, S.L.", cif: "B46000002", telefono: "961000002", domicilio: "Calle del Puerto, 2 · 46024 Valencia" },
+  { nombre: "Rafael Gil Moreno (autónomo)", cif: "28000003X", telefono: "600000003", domicilio: "Calle Feria, 3 · 41002 Sevilla" },
 ];
 
 async function sembrarTransportistas(base: string) {
@@ -149,111 +87,341 @@ async function crearCuenta(
 async function sembrarCuentas(base: string) {
   await crearCuenta(
     alias(base, "trafico"),
-    { app_metadata: { rol: "EMPLEADO", nombre: "Tráfico (demo)", puesto: "Jefe de tráfico" } },
-    "Empleado demo",
+    { app_metadata: { rol: "EMPLEADO", nombre: "Pedro Carrasco", puesto: "Jefe de tráfico" } },
+    "Empleado demo (Tráfico)",
   );
   await crearCuenta(
+    alias(base, "administracion"),
+    { app_metadata: { rol: "EMPLEADO", nombre: "Elena González", puesto: "Administración" } },
+    "Empleado demo (Administración)",
+  );
+  const id = await crearCuenta(
     alias(base, "cliente"),
     {
       user_metadata: {
-        nombre_usuario: "cliente-demo",
-        nombre: "Cliente Demo, S.L.",
-        persona_contacto: "Ana Demo",
-        telefono: "+34600000010",
-        domicilio_oficinas: "Calle Oficinas Demo, 10 · Sevilla",
-        domicilio_cargas: "Nave Demo 4, Polígono La Isla · Dos Hermanas",
+        nombre_usuario: "aruiz",
+        nombre: "Aceites Vega del Sur, S.L.",
+        persona_contacto: "Antonio Ruiz Domínguez",
+        telefono: "600123456",
+        domicilio_oficinas: "Pol. Ind. La Isla, calle Río Viejo 12, 41703 Dos Hermanas (Sevilla)",
+        domicilio_cargas: "Pol. Ind. La Isla, Dos Hermanas (Sevilla)",
         forma_pago: "Transferencia a 30 días",
       },
     },
     "Cliente demo",
   );
+  if (id) await db.update(schema.clientes).set({ cif: "B41234567" }).where(eq(schema.clientes.usuarioId, id));
 }
 
 /* ───────────────────────────── Portes de demo ───────────────────────────── */
 
-async function sembrarPortes() {
+type Estado = "PENDIENTE" | "EN_PROGRESO" | "INCIDENTADO" | "COMPLETADO";
+type PorteDemo = {
+  cliente: string;
+  tipo: "CARGA_COMPLETA" | "GRUPAJE" | "CARGA_PARCIAL";
+  origen: string;
+  destino: string;
+  mercancia: string;
+  /** Days from today and hour (Spanish time) of pick-up and delivery. */
+  recogida: [number, number];
+  entrega?: [number, number];
+  chofer?: string;
+  transportista?: number;
+  observaciones?: string;
+  /** `horasTrasSolicitud`, or `en` = [day from today, hour] for events tied to the pick-up. */
+  historial: { estado: Estado; comentario: string; horasTrasSolicitud?: number; en?: [number, number]; personal?: boolean }[];
+  albaran?: boolean;
+  encuesta?: { valoracion: number; comentario: string; personal?: boolean };
+};
+
+/** A day relative to today at a given hour in Madrid (good enough for demo data: UTC+1 in winter). */
+const dia = (n: number, hora = 9) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + n);
+  d.setUTCHours(hora - 1, 0, 0, 0);
+  return d;
+};
+
+const PORTES: PorteDemo[] = [
+  {
+    cliente: "vega",
+    tipo: "CARGA_COMPLETA",
+    origen: "Dos Hermanas (Sevilla)",
+    destino: "Mercamadrid, Madrid",
+    mercancia: "Aceite envasado, 22 palés, unos 18.000 kg",
+    recogida: [0, 8],
+    entrega: [0, 13],
+    chofer: "José Márquez",
+    transportista: 0,
+    observaciones: "Muelle 4. Preguntar por Lucía en el almacén. Llevar cinchas.",
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Salida de Dos Hermanas.", en: [0, 8], personal: true },
+      { estado: "INCIDENTADO", comentario: "Retraso por accidente en la A-4. Llegada estimada unas 2 horas más tarde.", en: [0, 10], personal: true },
+    ],
+  },
+  {
+    cliente: "vega",
+    tipo: "GRUPAJE",
+    origen: "Dos Hermanas (Sevilla)",
+    destino: "Valencia",
+    mercancia: "6 palés de aceite envasado",
+    recogida: [3, 8],
+    entrega: [4, 12],
+    historial: [{ estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 }],
+  },
+  {
+    cliente: "alcala",
+    tipo: "CARGA_PARCIAL",
+    origen: "Alcalá de Guadaíra (Sevilla)",
+    destino: "Málaga",
+    mercancia: "Muebles embalados, 8 palés, unos 3.200 kg",
+    recogida: [2, 9],
+    entrega: [3, 10],
+    observaciones: "Descarga en tienda, calle estrecha.",
+    historial: [{ estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 }],
+  },
+  {
+    cliente: "triana",
+    tipo: "GRUPAJE",
+    origen: "Sevilla",
+    destino: "Murcia",
+    mercancia: "Azulejos en cajas, 10 palés",
+    recogida: [4, 8],
+    historial: [{ estado: "PENDIENTE", comentario: "Solicitud registrada por Tráfico.", horasTrasSolicitud: 0, personal: true }],
+  },
+  {
+    cliente: "triana",
+    tipo: "CARGA_COMPLETA",
+    origen: "Sevilla",
+    destino: "Valencia",
+    mercancia: "Cerámica, 24 palés",
+    recogida: [0, 6],
+    entrega: [0, 17],
+    chofer: "Rafael Gil",
+    transportista: 2,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Salió a las 6:15.", en: [0, 6], personal: true },
+    ],
+  },
+  {
+    cliente: "genil",
+    tipo: "CARGA_COMPLETA",
+    origen: "Écija (Sevilla)",
+    destino: "Zaragoza",
+    mercancia: "Fruta refrigerada, 26 palés",
+    recogida: [0, 5],
+    entrega: [1, 9],
+    chofer: "Manuel Ortega",
+    transportista: 0,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Salió a las 5:30.", en: [0, 5], personal: true },
+    ],
+  },
+  {
+    cliente: "alcala",
+    tipo: "CARGA_PARCIAL",
+    origen: "Alcalá de Guadaíra (Sevilla)",
+    destino: "Córdoba",
+    mercancia: "Sofás embalados, 5 palés",
+    recogida: [0, 7],
+    entrega: [0, 12],
+    chofer: "Rafael Gil",
+    transportista: 2,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Carga realizada. Entrega prevista a las 12:00.", en: [0, 7], personal: true },
+    ],
+  },
+  {
+    cliente: "vega",
+    tipo: "CARGA_PARCIAL",
+    origen: "Dos Hermanas (Sevilla)",
+    destino: "Zaragoza",
+    mercancia: "Aceite envasado, 9 palés",
+    recogida: [-6, 8],
+    entrega: [-5, 11],
+    chofer: "Manuel Ortega",
+    transportista: 0,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Porte aceptado. Recogida el día previsto por la mañana.", horasTrasSolicitud: 4, personal: true },
+      { estado: "COMPLETADO", comentario: "Entregado en Zaragoza. El albarán firmado ya está en tu área de cliente.", horasTrasSolicitud: 120, personal: true },
+    ],
+    albaran: true,
+  },
+  {
+    cliente: "vega",
+    tipo: "CARGA_COMPLETA",
+    origen: "Dos Hermanas (Sevilla)",
+    destino: "Barcelona",
+    mercancia: "Aceite envasado, 24 palés",
+    recogida: [-20, 7],
+    entrega: [-19, 10],
+    chofer: "José Márquez",
+    transportista: 0,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Porte aceptado.", horasTrasSolicitud: 3, personal: true },
+      { estado: "COMPLETADO", comentario: "Mercancía entregada sin incidencias.", horasTrasSolicitud: 100, personal: true },
+    ],
+    albaran: true,
+    encuesta: { valoracion: 4, comentario: "Todo correcto. Nos gustaría poder ver antes la orden de carga." },
+  },
+  {
+    cliente: "triana",
+    tipo: "CARGA_COMPLETA",
+    origen: "Sevilla",
+    destino: "Bilbao",
+    mercancia: "Cerámica, 22 palés",
+    recogida: [-12, 7],
+    entrega: [-11, 15],
+    chofer: "Rafael Gil",
+    transportista: 2,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Porte aceptado.", horasTrasSolicitud: 5, personal: true },
+      { estado: "COMPLETADO", comentario: "Entregado.", horasTrasSolicitud: 80, personal: true },
+    ],
+    albaran: true,
+    encuesta: { valoracion: 5, comentario: "Muy puntuales en la recogida y nos avisaron en todo momento." },
+  },
+  {
+    cliente: "genil",
+    tipo: "GRUPAJE",
+    origen: "Écija (Sevilla)",
+    destino: "Madrid",
+    mercancia: "Fruta, 4 palés",
+    recogida: [-14, 6],
+    entrega: [-13, 18],
+    chofer: "Manuel Ortega",
+    transportista: 1,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web.", horasTrasSolicitud: 0 },
+      { estado: "EN_PROGRESO", comentario: "Porte aceptado.", horasTrasSolicitud: 6, personal: true },
+      { estado: "INCIDENTADO", comentario: "Avería del camión en Despeñaperros. Enviamos un camión de sustitución.", horasTrasSolicitud: 30, personal: true },
+      { estado: "EN_PROGRESO", comentario: "Camión de sustitución en ruta. Llegada medio día más tarde.", horasTrasSolicitud: 33, personal: true },
+      { estado: "COMPLETADO", comentario: "Entregado con medio día de retraso.", horasTrasSolicitud: 48, personal: true },
+    ],
+    encuesta: { valoracion: 3, comentario: "Bien, aunque la entrega se retrasó medio día." },
+  },
+  {
+    cliente: "alcala",
+    tipo: "CARGA_PARCIAL",
+    origen: "Alcalá de Guadaíra (Sevilla)",
+    destino: "Granada",
+    mercancia: "Muebles, 6 palés",
+    recogida: [-16, 8],
+    entrega: [-16, 14],
+    chofer: "José Márquez",
+    transportista: 0,
+    historial: [
+      { estado: "PENDIENTE", comentario: "Solicitud registrada por Tráfico.", horasTrasSolicitud: 0, personal: true },
+      { estado: "EN_PROGRESO", comentario: "Porte aceptado.", horasTrasSolicitud: 2, personal: true },
+      { estado: "COMPLETADO", comentario: "Entregado.", horasTrasSolicitud: 30, personal: true },
+    ],
+    encuesta: { valoracion: 5, comentario: "El chófer fue muy amable. Repetiremos.", personal: true },
+  },
+];
+
+async function sembrarPortes(base: string) {
   const [{ total }] = await db.select({ total: sql<number>`count(*)::int` }).from(schema.portes);
   if (total > 0) {
     console.log(`  portes: ya hay ${total}, no se añaden de demostración`);
     return;
   }
-  const [cliente] = await db
+  const [vega] = await db
     .select({ id: schema.clientes.id })
     .from(schema.clientes)
     .innerJoin(schema.usuarios, eq(schema.usuarios.id, schema.clientes.usuarioId))
-    .where(eq(schema.usuarios.nombreUsuario, "cliente-demo"))
+    .where(eq(schema.usuarios.nombreUsuario, "aruiz"))
     .limit(1);
-  const [transportista] = await db.select({ id: schema.transportistas.id }).from(schema.transportistas).limit(1);
-  if (!cliente) return;
-
-  const dias = (n: number) => new Date(Date.now() + n * 86_400_000);
-  const demo: {
-    tipo: "CARGA_COMPLETA" | "GRUPAJE" | "CARGA_PARCIAL";
-    origen: string;
-    destino: string;
-    fecha: Date;
-    historial: { estado: "PENDIENTE" | "EN_PROGRESO" | "INCIDENTADO" | "COMPLETADO"; comentario: string }[];
-  }[] = [
-    {
-      tipo: "CARGA_COMPLETA",
-      origen: "Dos Hermanas (Sevilla)",
-      destino: "Madrid",
-      fecha: dias(-12),
-      historial: [
-        { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web." },
-        { estado: "EN_PROGRESO", comentario: "Porte aceptado. Carga prevista a primera hora." },
-        { estado: "COMPLETADO", comentario: "Mercancía entregada sin incidencias." },
-      ],
-    },
-    {
-      tipo: "GRUPAJE",
-      origen: "Sevilla",
-      destino: "Valencia",
-      fecha: dias(-2),
-      historial: [
-        { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web." },
-        { estado: "EN_PROGRESO", comentario: "Porte aceptado." },
-        { estado: "INCIDENTADO", comentario: "Retraso por avería del camión en Despeñaperros. Nueva hora estimada: mañana a las 10:00." },
-      ],
-    },
-    {
-      tipo: "CARGA_PARCIAL",
-      origen: "Alcalá de Guadaíra (Sevilla)",
-      destino: "Córdoba",
-      fecha: dias(1),
-      historial: [
-        { estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web." },
-        { estado: "EN_PROGRESO", comentario: "Porte aceptado. El camión sale mañana." },
-      ],
-    },
-    {
-      tipo: "CARGA_COMPLETA",
-      origen: "Dos Hermanas (Sevilla)",
-      destino: "Málaga",
-      fecha: dias(5),
-      historial: [{ estado: "PENDIENTE", comentario: "Solicitud recibida a través de la web." }],
-    },
-  ];
+  const [empleado] = await db.select({ id: schema.empleados.usuarioId }).from(schema.empleados).limit(1);
+  const transportistas = await db.select({ id: schema.transportistas.id, cif: schema.transportistas.cif }).from(schema.transportistas);
+  const transportista = (i?: number) => (i === undefined ? null : (transportistas.find((t) => t.cif === TRANSPORTISTAS[i].cif)?.id ?? null));
+  if (!vega) {
+    console.log("  portes: falta la cuenta de cliente demo, no se añaden");
+    return;
+  }
 
   await db.transaction(async (tx) => {
-    for (const p of demo) {
-      const [porte] = await tx.insert(schema.portes).values({}).returning({ id: schema.portes.id });
-      await tx.insert(schema.ordenesCarga).values({
-        porteId: porte.id,
-        clienteId: cliente.id,
-        transportistaId: p.historial.length > 1 ? transportista?.id : null,
-        tipoServicio: p.tipo,
-        origen: p.origen,
-        destino: p.destino,
-        fechaTransporte: p.fecha,
-        mercancia: "Palés de producto envasado (demo)",
-      });
+    // Clients without an account (requests by web form or phone).
+    const sinCuenta = async (nombre: string, personaContacto: string, telefono: string, tag: string) => {
+      const [c] = await tx
+        .insert(schema.clientes)
+        .values({ nombre, personaContacto, telefono, email: alias(base, tag) })
+        .returning({ id: schema.clientes.id });
+      return c.id;
+    };
+    const clientes: Record<string, number> = {
+      vega: vega.id,
+      alcala: await sinCuenta("Muebles Alcalá, S.L.", "Lucía Benítez", "611222333", "muebles-alcala"),
+      triana: await sinCuenta("Cerámicas Triana, S.A.", "Carmen Ríos", "954000111", "ceramicas-triana"),
+      genil: await sinCuenta("Frutas del Genil, S.Coop.", "Juan Osuna", "955000222", "frutas-genil"),
+    };
+
+    for (const p of PORTES) {
+      // Requested two days before pick-up, but never in the future.
+      const solicitado = new Date(Math.min(dia(p.recogida[0] - 2, 9).getTime() - 3 * 3600e3, Date.now() - (PORTES.length - PORTES.indexOf(p)) * 3600e3));
+      const [porte] = await tx.insert(schema.portes).values({ creadoEn: solicitado }).returning({ id: schema.portes.id });
+      const clienteId = clientes[p.cliente];
+      const [orden] = await tx
+        .insert(schema.ordenesCarga)
+        .values({
+          porteId: porte.id,
+          clienteId,
+          transportistaId: transportista(p.transportista),
+          tipoServicio: p.tipo,
+          origen: p.origen,
+          destino: p.destino,
+          fechaTransporte: dia(...p.recogida),
+          fechaEntrega: p.entrega ? dia(...p.entrega) : null,
+          mercancia: p.mercancia,
+          observaciones: p.observaciones ?? null,
+          chofer: p.chofer ?? null,
+          creadoEn: solicitado,
+        })
+        .returning({ id: schema.ordenesCarga.id });
+      let anterior = solicitado.getTime();
       for (const h of p.historial) {
-        await tx.insert(schema.cambiosEstado).values({ porteId: porte.id, ...h });
+        // Never in the future, and always after the previous event (REST-001 order).
+        const deseada = h.en ? dia(...h.en).getTime() : solicitado.getTime() + (h.horasTrasSolicitud ?? 0) * 3600e3;
+        anterior = Math.max(anterior + 60e3, Math.min(deseada, Date.now() - 5 * 60e3));
+        await tx.insert(schema.cambiosEstado).values({
+          porteId: porte.id,
+          estado: h.estado,
+          comentario: h.comentario,
+          fecha: new Date(anterior),
+          autorId: h.personal ? (empleado?.id ?? null) : null,
+        });
+      }
+      if (p.albaran && p.entrega) {
+        await tx.insert(schema.albaranes).values({
+          porteId: porte.id,
+          clienteId,
+          ordenCargaId: orden.id,
+          fecha: dia(...p.entrega),
+          mercancia: p.mercancia,
+          destinatario: p.destino,
+          participantes: [p.transportista !== undefined ? TRANSPORTISTAS[p.transportista].nombre : null, p.destino].filter(Boolean).join(" · "),
+          registradoPor: empleado?.id ?? null,
+        });
+      }
+      if (p.encuesta && p.entrega) {
+        await tx.insert(schema.encuestas).values({
+          porteId: porte.id,
+          clienteId,
+          fecha: dia(p.entrega[0] + 1, 10),
+          valoracion: p.encuesta.valoracion,
+          comentario: p.encuesta.comentario,
+          registradaPor: p.encuesta.personal ? (empleado?.id ?? null) : null,
+        });
       }
     }
   });
-  console.log(`  portes: ${demo.length} de demostración (con historial de estados)`);
+  console.log(`  portes: ${PORTES.length} de demostración (todos los estados, albaranes y encuestas)`);
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -263,7 +431,7 @@ try {
   await sembrarContenidos();
   await sembrarTransportistas(base);
   await sembrarCuentas(base);
-  await sembrarPortes();
+  await sembrarPortes(base);
 } finally {
   await client.end();
 }
