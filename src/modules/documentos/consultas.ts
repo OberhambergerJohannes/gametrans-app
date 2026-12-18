@@ -1,7 +1,8 @@
 import "server-only";
-import { and, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { codigoAlbaran, codigoOrden, codigoPorte, ETIQUETA_SERVICIO } from "@/modules/portes/codigos";
+import { buscarPalabras, contiene } from "@/lib/busqueda";
+import { codigoAlbaran, codigoOrden, codigoPorte, ETIQUETA_SERVICIO, idDesdeCodigo } from "@/modules/portes/codigos";
 import type { DatosAlbaranPdf, DatosOrdenPdf } from "./pdf";
 
 /** G2: one load order with its porte, client, carrier and linked delivery note. */
@@ -121,10 +122,16 @@ export async function listarOrdenes(f: FiltrosDocumentos) {
   if (f.transportistaId) c.push(eq(o.transportistaId, f.transportistaId));
   if (f.desde) c.push(gte(diaMadrid(o.fechaTransporte), sql`${f.desde}::date`));
   if (f.hasta) c.push(lte(diaMadrid(o.fechaTransporte), sql`${f.hasta}::date`));
-  if (f.q) {
-    const patron = `%${f.q.replace(/[%_\\]/g, "\\$&")}%`;
-    c.push(or(ilike(o.origen, patron), ilike(o.destino, patron), ilike(o.mercancia, patron), ilike(schema.clientes.nombre, patron)));
-  }
+  c.push(
+    buscarPalabras(f.q, (w) => {
+      const partes = [contiene(o.origen, w), contiene(o.destino, w), contiene(o.mercancia, w), contiene(schema.clientes.nombre, w)];
+      const id = idDesdeCodigo(w.texto);
+      // «OC-…» is this order, «GT-…» its porte; a bare number may be either.
+      if (id && !/^GT-/i.test(w.texto)) partes.push(eq(o.id, id));
+      if (id && !/^OC-/i.test(w.texto)) partes.push(eq(o.porteId, id));
+      return partes;
+    }),
+  );
   return db()
     .select({
       id: o.id,
@@ -157,18 +164,22 @@ export async function listarAlbaranes(f: FiltrosDocumentos) {
   if (f.transportistaId) c.push(eq(o.transportistaId, f.transportistaId));
   if (f.desde) c.push(gte(diaMadrid(a.fecha), sql`${f.desde}::date`));
   if (f.hasta) c.push(lte(diaMadrid(a.fecha), sql`${f.hasta}::date`));
-  if (f.q) {
-    const patron = `%${f.q.replace(/[%_\\]/g, "\\$&")}%`;
-    c.push(
-      or(
-        ilike(a.mercancia, patron),
-        ilike(a.destinatario, patron),
-        ilike(a.participantes, patron),
-        ilike(schema.clientes.nombre, patron),
-        ilike(schema.transportistas.nombre, patron),
-      ),
-    );
-  }
+  c.push(
+    buscarPalabras(f.q, (w) => {
+      const partes = [
+        contiene(a.mercancia, w),
+        contiene(a.destinatario, w),
+        contiene(a.participantes, w),
+        contiene(schema.clientes.nombre, w),
+        contiene(schema.transportistas.nombre, w),
+        contiene(o.origen, w),
+        contiene(o.destino, w),
+      ];
+      const id = idDesdeCodigo(w.texto);
+      if (id && /^AL-|^\d+$/i.test(w.texto)) partes.push(eq(a.id, id));
+      return partes;
+    }),
+  );
   return db()
     .select({
       id: a.id,

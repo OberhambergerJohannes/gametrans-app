@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { buscarPalabras, contiene } from "@/lib/busqueda";
 import { idDesdeCodigo, type EstadoPorte, type TipoServicio } from "./codigos";
 
 /* ───────────────────────────────── Filtros ───────────────────────────────── */
@@ -43,17 +44,18 @@ function condiciones(f: FiltrosPortes, buscarCliente: boolean): SQL[] {
   if (f.estado) c.push(sql`p.estado_actual = ${f.estado}`);
   if (f.desde) c.push(sql`(o.fecha_transporte AT TIME ZONE 'Europe/Madrid')::date >= ${f.desde}::date`);
   if (f.hasta) c.push(sql`(o.fecha_transporte AT TIME ZONE 'Europe/Madrid')::date <= ${f.hasta}::date`);
-  if (f.q) {
-    const id = idDesdeCodigo(f.q.replace(/^#/, ""));
-    const patron = `%${f.q.replace(/[%_\\]/g, "\\$&")}%`;
-    const partes = [sql`o.origen ILIKE ${patron}`, sql`o.destino ILIKE ${patron}`, sql`o.mercancia ILIKE ${patron}`];
+  // CU-002 / CU-003: number, route («Sevilla Madrid», «Sevilla → Madrid»), goods or client.
+  const busqueda = buscarPalabras(f.q, (w) => {
+    const partes = [contiene(sql`o.origen`, w), contiene(sql`o.destino`, w), contiene(sql`o.mercancia`, w)];
+    const id = idDesdeCodigo(w.texto.replace(/^#/, ""));
     if (id) partes.push(sql`p.id = ${id}`);
     if (buscarCliente) {
       partes.push(sql`EXISTS (SELECT 1 FROM ordenes_carga x JOIN clientes cx ON cx.id = x.cliente_id
-                              WHERE x.porte_id = p.id AND (cx.nombre ILIKE ${patron} OR cx.email ILIKE ${patron}))`);
+                              WHERE x.porte_id = p.id AND (${contiene(sql`cx.nombre`, w)} OR ${contiene(sql`cx.email`, w)}))`);
     }
-    c.push(sql`(${sql.join(partes, sql` OR `)})`);
-  }
+    return partes;
+  });
+  if (busqueda) c.push(busqueda);
   return c;
 }
 
