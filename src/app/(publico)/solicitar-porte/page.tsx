@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,7 +10,7 @@ import { enlaceTelefono, enlaceWhatsapp, fechaInput } from "@/lib/formato";
 import { obtenerContenidos } from "@/modules/contenidos/contenidos";
 import { ETIQUETA_SERVICIO, type TipoServicio } from "@/modules/portes/codigos";
 import { usuarioActual } from "@/modules/usuarios/sesion";
-import { FormularioSolicitud, type DatosIniciales, type PerfilCliente } from "./formulario";
+import { FormularioSolicitud, type DatosIniciales, type PerfilCliente, type Sugerencias } from "./formulario";
 
 export const metadata: Metadata = {
   title: "Solicitar porte",
@@ -49,9 +49,18 @@ async function Formulario({ searchParams }: { searchParams: PageProps<"/solicita
 
   let inicial: DatosIniciales = { tipoServicio: servicio };
   let perfil: PerfilCliente | null = null;
+  let sugerencias: Sugerencias = { origenes: [], destinos: [] };
   if (usuario?.rol === "CLIENTE" && usuario.clienteId) {
-    // CU-022 / RQF-004: preload the profile of the signed-in client.
-    const [c] = await db().select().from(schema.clientes).where(eq(schema.clientes.id, usuario.clienteId)).limit(1);
+    // CU-022 / RQF-004: preload the profile of the signed-in client, plus what they asked for before.
+    const [[c], anteriores] = await Promise.all([
+      db().select().from(schema.clientes).where(eq(schema.clientes.id, usuario.clienteId)).limit(1),
+      db()
+        .select({ tipoServicio: schema.ordenesCarga.tipoServicio, origen: schema.ordenesCarga.origen, destino: schema.ordenesCarga.destino })
+        .from(schema.ordenesCarga)
+        .where(eq(schema.ordenesCarga.clienteId, usuario.clienteId))
+        .orderBy(desc(schema.ordenesCarga.creadoEn))
+        .limit(50),
+    ]);
     if (c) {
       inicial = {
         ...inicial,
@@ -60,11 +69,30 @@ async function Formulario({ searchParams }: { searchParams: PageProps<"/solicita
         email: c.email,
         telefono: c.telefono,
         origen: c.domicilioCargas ?? "",
+        // A link from «Servicios» wins; otherwise the type of their last porte.
+        tipoServicio: servicio ?? anteriores[0]?.tipoServicio,
       };
       perfil = { domicilioOficinas: c.domicilioOficinas, domicilioCargas: c.domicilioCargas, formaPago: c.formaPago };
+      sugerencias = {
+        origenes: distintos([c.domicilioCargas, ...anteriores.map((a) => a.origen)]),
+        destinos: distintos(anteriores.map((a) => a.destino)),
+      };
     }
   }
-  return <FormularioSolicitud inicial={inicial} perfil={perfil} hoy={fechaInput(new Date())} />;
+  return <FormularioSolicitud inicial={inicial} perfil={perfil} sugerencias={sugerencias} hoy={fechaInput(new Date())} />;
+}
+
+/** Most recent first, without blanks or repeats (case-insensitive), at most 10. */
+function distintos(valores: (string | null)[]): string[] {
+  const vistos = new Set<string>();
+  const salida: string[] = [];
+  for (const v of valores) {
+    const t = v?.trim();
+    if (!t || vistos.has(t.toLowerCase())) continue;
+    vistos.add(t.toLowerCase());
+    salida.push(t);
+  }
+  return salida.slice(0, 10);
 }
 
 async function YaTienesCuenta() {

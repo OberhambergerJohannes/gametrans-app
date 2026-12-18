@@ -28,11 +28,12 @@ export const usuarioActual = cache(async (): Promise<UsuarioSesion | null> => {
     await connection();
     return null;
   }
-  const supabase = await supabaseServer();
-  // getClaims() checks the JWT expiry with Date.now(). With partial prefetching,
-  // cookies() can resolve during a runtime prerender, so mark what follows as
-  // request-time IO; otherwise Next.js aborts with "blocking-prerender-current-time".
+  // The Supabase client reads the clock (session expiry) as soon as it loads the
+  // cookies. With partial prefetching, cookies() can resolve during a runtime
+  // prerender, so mark everything after this point as request-time IO; otherwise
+  // Next.js aborts with "blocking-prerender-current-time".
   await io();
+  const supabase = await supabaseServer();
   const { data } = await supabase.auth.getClaims();
   const id = data?.claims?.sub;
   if (!id) return null;

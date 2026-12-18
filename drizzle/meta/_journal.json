@@ -22,6 +22,13 @@
       "when": 1796387939361,
       "tag": "0002_campos_prototipo",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797618364272,
+      "tag": "0003_rol_empleado_tras_crear",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import { ESTADO_INICIAL } from "@/lib/formularios";
 import {
   crearCuenta,
@@ -9,7 +9,7 @@ import {
   iniciarSesion,
   solicitarRecuperacion,
 } from "@/modules/usuarios/acciones";
-import { BotonEnviar, useClaveFormulario } from "./cliente";
+import { BotonEnviar, MEMORIA_CONTACTO, MEMORIA_EMAIL_ACCESO, recordar, useClaveFormulario, useRellenarRecordado } from "./cliente";
 import { Aviso, Campo, Entrada } from "./ui";
 
 /** C1 Iniciar sesión */
@@ -22,7 +22,16 @@ export function FormularioAcceso({ siguiente }: { siguiente?: string }) {
       {estado.error ? <Aviso>{estado.error}</Aviso> : null}
       <input type="hidden" name="siguiente" value={siguiente ?? ""} />
       <Campo etiqueta="Correo electrónico" nombre="email" error={errores?.email}>
-        <Entrada nombre="email" type="email" autoComplete="email" errores={errores} valores={valores} required autoFocus />
+        <Entrada
+          nombre="email"
+          type="email"
+          autoComplete="email"
+          errores={errores}
+          valores={valores}
+          onChange={(x) => recordar(MEMORIA_EMAIL_ACCESO, { email: x.target.value.trim() }, true)}
+          required
+          autoFocus
+        />
       </Campo>
       <Campo etiqueta="Contraseña" nombre="contrasena" error={errores?.contrasena}>
         <Entrada nombre="contrasena" type="password" autoComplete="current-password" errores={errores} required />
@@ -49,10 +58,13 @@ export function FormularioAcceso({ siguiente }: { siguiente?: string }) {
 export function FormularioRegistro({ email, vincular }: { email?: string; vincular?: string }) {
   const [estado, accion] = useActionState(crearCuenta, ESTADO_INICIAL);
   const clave = useClaveFormulario(estado);
+  const formulario = useRef<HTMLFormElement>(null);
+  // Coming from a request sent without an account: reuse what was typed there.
+  useRellenarRecordado(formulario, MEMORIA_CONTACTO, { email: "email", nombre: "empresa", telefono: "telefono" });
   const { errores, valores } = estado;
   const p = { errores, valores };
   return (
-    <form key={clave} action={accion} className="space-y-6" noValidate>
+    <form ref={formulario} key={clave} action={accion} className="space-y-6" noValidate>
       {estado.error ? <Aviso>{estado.error}</Aviso> : null}
       {vincular ? (
         <Aviso tipo="info">Al crear la cuenta, las solicitudes que acabas de enviar aparecerán en «Mis portes».</Aviso>
@@ -122,8 +134,11 @@ export function FormularioRegistro({ email, vincular }: { email?: string; vincul
 export function FormularioRecuperar() {
   const [estado, accion] = useActionState(solicitarRecuperacion, ESTADO_INICIAL);
   const clave = useClaveFormulario(estado);
+  const formulario = useRef<HTMLFormElement>(null);
+  // The email typed on «Iniciar sesión» before clicking «¿Has olvidado tu contraseña?».
+  useRellenarRecordado(formulario, MEMORIA_EMAIL_ACCESO, { email: "email" }, { sesion: true });
   return (
-    <form key={clave} action={accion} className="space-y-4" noValidate>
+    <form ref={formulario} key={clave} action={accion} className="space-y-4" noValidate>
       <Campo etiqueta="Correo electrónico" nombre="email" error={estado.errores?.email}>
         <Entrada nombre="email" type="email" autoComplete="email" errores={estado.errores} valores={estado.valores} required />
       </Campo>

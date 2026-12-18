@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
-import { BotonEnviar, useClaveFormulario } from "@/components/cliente";
+import { BotonEnviar, MEMORIA_CONTACTO, recordar, useClaveFormulario, useRellenarRecordado } from "@/components/cliente";
 import { Icono } from "@/components/iconos";
 import { AreaTexto, Aviso, boton, Campo, cx, Entrada, InsigniaEstado, Tarjeta } from "@/components/ui";
 import { fecha } from "@/lib/formato";
@@ -18,6 +18,9 @@ export type DatosIniciales = {
   tipoServicio?: TipoServicio;
 };
 
+/** Places this client used before, offered as suggestions while typing. */
+export type Sugerencias = { origenes: string[]; destinos: string[] };
+
 export type PerfilCliente = {
   domicilioOficinas: string | null;
   domicilioCargas: string | null;
@@ -28,20 +31,40 @@ export type PerfilCliente = {
 export function FormularioSolicitud({
   inicial,
   perfil,
+  sugerencias,
   hoy,
 }: {
   inicial: DatosIniciales;
   /** Present for a signed-in client (C7): their data was autocompleted (RQF-004). */
   perfil: PerfilCliente | null;
+  sugerencias?: Sugerencias;
   hoy: string;
 }) {
   const [estado, accion] = useActionState<EstadoSolicitud, FormData>(enviarSolicitud, {});
   const clave = useClaveFormulario(estado);
   const arriba = useRef<HTMLDivElement>(null);
+  const formulario = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (estado.error || estado.resumen) arriba.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [estado]);
+
+  // Without an account, the next request from this browser starts with the contact data already typed.
+  useEffect(() => {
+    const r = estado.resumen;
+    if (r && !perfil) recordar(MEMORIA_CONTACTO, { personaContacto: r.personaContacto, empresa: r.empresa, email: r.email, telefono: r.telefono });
+  }, [estado.resumen, perfil]);
+  useRellenarRecordado(
+    formulario,
+    MEMORIA_CONTACTO,
+    {
+      "contacto.personaContacto": "personaContacto",
+      "contacto.empresa": "empresa",
+      "contacto.email": "email",
+      "contacto.telefono": "telefono",
+    },
+    { activo: !perfil },
+  );
 
   if (estado.resumen) return <SolicitudRecibida r={estado.resumen} />;
 
@@ -63,7 +86,7 @@ export function FormularioSolicitud({
         </Aviso>
       ) : null}
 
-      <form key={clave} action={accion} noValidate>
+      <form ref={formulario} key={clave} action={accion} noValidate>
         <Tarjeta className="space-y-7">
           <fieldset>
             <legend className="text-lg font-bold">1. {perfil ? "Datos del cliente y contacto" : "Datos de contacto"}</legend>
@@ -117,10 +140,12 @@ export function FormularioSolicitud({
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Campo etiqueta="Origen de carga (recogida)" nombre="origen" error={errores?.origen}>
-                <Entrada nombre="origen" {...props} inicial={inicial.origen} placeholder="Población y dirección de recogida" required />
+                <Entrada nombre="origen" {...props} inicial={inicial.origen} placeholder="Población y dirección de recogida" list={sugerencias?.origenes.length ? "origenes-anteriores" : undefined} autoComplete={sugerencias?.origenes.length ? "off" : undefined} required />
+                <Opciones id="origenes-anteriores" valores={sugerencias?.origenes} />
               </Campo>
               <Campo etiqueta="Destino de carga (entrega)" nombre="destino" error={errores?.destino}>
-                <Entrada nombre="destino" {...props} placeholder="Población y dirección de entrega" required />
+                <Entrada nombre="destino" {...props} placeholder="Población y dirección de entrega" list={sugerencias?.destinos.length ? "destinos-anteriores" : undefined} autoComplete={sugerencias?.destinos.length ? "off" : undefined} required />
+                <Opciones id="destinos-anteriores" valores={sugerencias?.destinos} />
               </Campo>
               <Campo etiqueta="Fecha de transporte" nombre="fechaTransporte" error={errores?.fechaTransporte}>
                 <Entrada nombre="fechaTransporte" type="date" min={hoy} {...props} required />
@@ -157,6 +182,18 @@ export function FormularioSolicitud({
         </Tarjeta>
       </form>
     </div>
+  );
+}
+
+/** Native suggestions under a text field (nothing is shown until the user types or opens it). */
+function Opciones({ id, valores }: { id: string; valores?: string[] }) {
+  if (!valores?.length) return null;
+  return (
+    <datalist id={id}>
+      {valores.map((v) => (
+        <option key={v} value={v} />
+      ))}
+    </datalist>
   );
 }
 

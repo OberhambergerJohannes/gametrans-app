@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { ESTADO_INICIAL, type EstadoFormulario } from "@/lib/formularios";
 import { crearOrdenInterna, enviarOrdenTransportista, guardarOrden } from "@/modules/documentos/acciones";
 import { BotonEnviar, useClaveFormulario } from "./cliente";
@@ -48,7 +48,7 @@ export function FormularioOrden({
 }: {
   inicial: ValoresOrden;
   transportistas: Transportista[];
-  clientes?: { id: number; nombre: string; email: string }[];
+  clientes?: { id: number; nombre: string; email: string; domicilioCargas?: string | null }[];
 }) {
   const crear = Boolean(clientes);
   const [estado, accion] = useActionState<EstadoFormulario, FormData>(crear ? crearOrdenInterna : guardarOrden, ESTADO_INICIAL);
@@ -60,9 +60,19 @@ export function FormularioOrden({
   const [transportistaId, setTransportistaId] = useState(val("transportistaId"));
   const [clienteId, setClienteId] = useState(v?.clienteId ?? "");
   const t = transportistas.find((x) => String(x.id) === transportistaId);
+  const [recogida, setRecogida] = useState(val("fechaTransporte"));
+  const formulario = useRef<HTMLFormElement>(null);
+
+  /** Picking a known client fills the pick-up place with their loading address, if still empty. */
+  function elegirCliente(id: string) {
+    setClienteId(id);
+    const origen = formulario.current?.elements.namedItem("origen");
+    const domicilio = clientes?.find((c) => String(c.id) === id)?.domicilioCargas;
+    if (origen instanceof HTMLInputElement && !origen.value && domicilio) origen.value = domicilio;
+  }
 
   return (
-    <form key={clave} action={accion} className="space-y-6" noValidate>
+    <form ref={formulario} key={clave} action={accion} className="space-y-6" noValidate>
       {estado.error ? <Aviso>{estado.error}</Aviso> : null}
       {estado.ok ? <Aviso tipo="exito">{estado.mensaje}</Aviso> : null}
       {inicial.ordenId ? <input type="hidden" name="ordenId" value={inicial.ordenId} /> : null}
@@ -93,7 +103,7 @@ export function FormularioOrden({
         {crear ? (
           <div className="space-y-4">
             <Campo etiqueta="Cliente" nombre="clienteId" ayuda="Si es un cliente nuevo, deja «Cliente nuevo» y rellena sus datos.">
-              <select id="clienteId" name="clienteId" value={clienteId} onChange={(x) => setClienteId(x.target.value)} className={selector}>
+              <select id="clienteId" name="clienteId" value={clienteId} onChange={(x) => elegirCliente(x.target.value)} className={selector}>
                 <option value="">Cliente nuevo</option>
                 {clientes!.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -197,10 +207,10 @@ export function FormularioOrden({
             <Entrada nombre="destino" errores={e} valores={v} inicial={inicial.destino} />
           </Campo>
           <Campo etiqueta="Recogida: fecha y hora" nombre="fechaTransporte" error={e?.fechaTransporte}>
-            <Entrada nombre="fechaTransporte" type="datetime-local" errores={e} valores={v} inicial={inicial.fechaTransporte} />
+            <Entrada nombre="fechaTransporte" type="datetime-local" errores={e} valores={v} inicial={inicial.fechaTransporte} onChange={(x) => setRecogida(x.target.value)} />
           </Campo>
           <Campo etiqueta="Entrega prevista" nombre="fechaEntrega" error={e?.fechaEntrega}>
-            <Entrada nombre="fechaEntrega" type="datetime-local" errores={e} valores={v} inicial={inicial.fechaEntrega} />
+            <Entrada nombre="fechaEntrega" type="datetime-local" errores={e} valores={v} inicial={inicial.fechaEntrega} min={recogida || undefined} />
           </Campo>
           <Campo etiqueta="Mercancía" nombre="mercancia" error={e?.mercancia} className="sm:col-span-2">
             <Entrada nombre="mercancia" errores={e} valores={v} inicial={inicial.mercancia} placeholder="Aceite envasado, 22 palés, unos 18.000 kg" />

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { useFormStatus } from "react-dom";
 import { boton, cx } from "./ui";
 
@@ -154,4 +154,53 @@ function seccionVisible(): string | null {
     if (r && r.top <= LINEA_SECCION && r.bottom > LINEA_SECCION) return id;
   }
   return null;
+}
+
+/* ───────────────────── Remembered form data (this browser only) ───────────────────── */
+
+/** Contact data of the last request sent from this browser without an account. */
+export const MEMORIA_CONTACTO = "gametrans.contacto";
+/** Email typed on the sign-in form, carried to «¿Has olvidado tu contraseña?». */
+export const MEMORIA_EMAIL_ACCESO = "gametrans.email-acceso";
+
+export function recordar(clave: string, datos: Record<string, string>, sesion = false) {
+  try {
+    (sesion ? sessionStorage : localStorage).setItem(clave, JSON.stringify(datos));
+  } catch {
+    // Private mode or storage disabled: remembering is only a convenience.
+  }
+}
+
+function recuperar(clave: string, sesion: boolean): Record<string, string> {
+  try {
+    const crudo = (sesion ? sessionStorage : localStorage).getItem(clave);
+    const datos: unknown = crudo ? JSON.parse(crudo) : null;
+    return datos && typeof datos === "object" ? (datos as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * After mount, fills the still-empty fields of a form with remembered values.
+ * `campos` maps input name → key of the remembered data. Fields the server
+ * already filled (profile, echoed values) are never overwritten.
+ */
+export function useRellenarRecordado(
+  formulario: RefObject<HTMLFormElement | null>,
+  clave: string,
+  campos: Record<string, string>,
+  { activo = true, sesion = false }: { activo?: boolean; sesion?: boolean } = {},
+) {
+  const lista = JSON.stringify(campos);
+  useEffect(() => {
+    const form = formulario.current;
+    if (!activo || !form) return;
+    const datos = recuperar(clave, sesion);
+    for (const [nombre, origen] of Object.entries(JSON.parse(lista) as Record<string, string>)) {
+      const campo = form.elements.namedItem(nombre);
+      const valor = datos[origen];
+      if (campo instanceof HTMLInputElement && !campo.value && typeof valor === "string") campo.value = valor;
+    }
+  }, [formulario, clave, lista, activo, sesion]);
 }

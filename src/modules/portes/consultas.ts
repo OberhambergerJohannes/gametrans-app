@@ -159,7 +159,7 @@ export async function idsPortesFiltrados(f: FiltrosPortes): Promise<number[]> {
 
 export async function listaClientes() {
   return db()
-    .select({ id: schema.clientes.id, nombre: schema.clientes.nombre, email: schema.clientes.email })
+    .select({ id: schema.clientes.id, nombre: schema.clientes.nombre, email: schema.clientes.email, domicilioCargas: schema.clientes.domicilioCargas })
     .from(schema.clientes)
     .orderBy(asc(schema.clientes.nombre))
     .limit(1000);

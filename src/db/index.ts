@@ -22,6 +22,10 @@ export function db(): Db {
       max: 3,
       idle_timeout: 20,
       connect_timeout: 10,
+      // Supavisor (transaction mode) can lose the answer to a query pipelined
+      // behind another one on the same connection, which leaves the page waiting
+      // forever. One query in flight per connection avoids it.
+      max_pipeline: 1,
     });
     globalThis.__gametransDb = drizzle(client, { schema, casing: "snake_case" });
   }
